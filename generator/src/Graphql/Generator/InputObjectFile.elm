@@ -1,6 +1,8 @@
 module Graphql.Generator.InputObjectFile exposing (generate)
 
+import Elm
 import Elm.Annotation
+import Elm.ToString
 import GenerateSyntax
 import Graphql.Generator.Context exposing (Context)
 import Graphql.Generator.Decoder as Decoder
@@ -78,6 +80,20 @@ generateEncoderAndAlias context inputObjectDetails =
 
 typeAlias : Context -> InputObjectDetails -> String
 typeAlias context { name, fields, hasLoop } =
+    let
+        normalizedName : String
+        normalizedName =
+            ClassCaseName.normalized name
+
+        type_ : Elm.Annotation.Annotation
+        type_ =
+            List.map (aliasEntry context) fields
+                |> Elm.Annotation.record
+
+        declaration : Elm.Declaration
+        declaration =
+            Elm.alias normalizedName type_
+    in
     (if hasLoop then
         interpolate """{-| Type alias for the `{0}` attributes. Note that this type
 needs to use the `{0}` type (not just a plain type alias) because it has
@@ -97,14 +113,14 @@ type {0}
      else
         interpolate """{-| Type for the {0} input object.
 -}
-type alias {0} =
-    {1}
+{2}
     """
     )
         [ ClassCaseName.normalized name
         , List.map (aliasEntry context) fields
             |> Elm.Annotation.record
             |> Elm.Annotation.toString
+        , Elm.ToString.declaration declaration |> .body
         ]
 
 
